@@ -227,7 +227,7 @@ struct PinSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L(incorrect ? "Wrong passcode: try again" : "The PS5 asks for the account's passcode")).font(k.font(k.base + 0.5, .bold)).foregroundColor(k.text)
-            KInput(value: pin, placeholder: L("Passcode"), secure: true, ltr: true, number: true) { pin = $0 }
+            DigitEntry(digits: $pin, count: 4, secure: true)
             KButton(L("OK"), primary: true) {
                 // (digits only: an Arabic keyboard's digits as 0-9, as the PS5 wants them)
                 let d = Ps5.digitsOnly(pin)
@@ -236,7 +236,7 @@ struct PinSheet: View {
             Spacer()
         }
         .sheetCard(k)
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
     }
 }
 
