@@ -1,0 +1,89 @@
+# Pushing a tag vX.Y.Z releases version X.Y.Z of the app on GitHub, like the Android app's APK:
+#   vi-translator-ios-X.Y.Z.ipa   the app for iPhones and iPads, unsigned: for sideloading (AltStore,
+#   vi-translator-ios-latest.ipa  SideStore, Sideloadly…), which sign it with the user's own Apple ID.
+#                                 .../releases/latest/download/vi-translator-ios-latest.ipa always
+#                                 serves the newest one.
+# (Unsigned because no signature of ours would help: an App Store one installs only through Apple,
+# an Ad Hoc one only on registered devices.)
+#
+# The same tag also starts the TestFlight workflow, as a run of its own: either can be cancelled
+# without the other.
+#
+# The tag must look like v1.2.3 and be newer than the latest release.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - name: Check the tag
+        id: v
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          if ! echo "$V" | grep -Eq '^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$'; then
+            echo "::error::Tags must look like v1.2.3 (got $GITHUB_REF_NAME)"; exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Must be newer than the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          CUR=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          CUR="${CUR#v}"
+          echo "latest release: ${CUR:-none}, tag: $V"
+          if [ -n "$CUR" ] && { [ "$CUR" = "$V" ] || [ "$(printf '%s\n%s\n' "$CUR" "$V" | sort -V | tail -n1)" != "$V" ]; }; then
+            echo "::error::$V is not newer than the latest release $CUR"; exit 1
+          fi
+
+  # the whole build and its checks, the unsigned IPA with the tag's version among them
+  build:
+    needs: check
+    uses: ./.github/workflows/build.yml
+
+  release:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VITranslator-unsigned-ipa
+          path: build
+
+      - name: Name the files
+        env:
+          V: ${{ needs.check.outputs.version }}
+        run: |
+          IPA=build/VITranslator-unsigned.ipa
+          [ -f "$IPA" ] || { echo "::error::no IPA"; ls -R build; exit 1; }
+          unzip -l "$IPA" | grep -q "Payload/VITranslator.app/VITranslator$" || { echo "::error::the IPA has no app"; exit 1; }
+          unzip -p "$IPA" Payload/VITranslator.app/Info.plist > Info.plist
+          grep -aq "$V" Info.plist || { echo "::error::the app's version isn't $V"; exit 1; }
+          mkdir -p out
+          cp "$IPA" "out/vi-translator-ios-$V.ipa"
+          cp "$IPA" out/vi-translator-ios-latest.ipa
+          ls -l out
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.check.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" \
+            --title "VI Translator for iPhone and iPad $V" --generate-notes --verify-tag

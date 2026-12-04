@@ -1,10 +1,6 @@
 # A tag like v1.2.3 (or a run by hand): the whole build and its checks (build.yml), then the app
-# archived, signed for the App Store and uploaded to TestFlight. A tag also releases the app on GitHub
-# (the release job), like the Android app's APK:
-#   vi-translator-ios-X.Y.Z.ipa   the same app, unsigned: for sideloading (AltStore, SideStore,
-#   vi-translator-ios-latest.ipa  Sideloadly…), which sign it with the user's own Apple ID. An IPA
-#                                 signed here would install on no one's iPhone outside TestFlight
-#                                 and the App Store (an App Store signature only installs through Apple).
+# archived, signed for the App Store and uploaded to TestFlight. (The tag's GitHub release, with the
+# unsigned IPA, is release.yml's: a run of its own, so either can be cancelled alone.)
 # Signing is Xcode's own (it makes the certificate and the profile with an App Store Connect API
 # key), so no certificate is kept here.
 #
@@ -85,42 +81,3 @@ jobs:
           rm -f "$KEY"
           echo "Uploaded ${{ steps.v.outputs.version }} (${{ steps.v.outputs.build }}) to App Store Connect: it shows in TestFlight after Apple's processing."
 
-      - name: The unsigned IPA for the GitHub release (a tag only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          # (the archive's app is the one uploaded, before the App Store signature: same version and build)
-          APP=build/VITranslator.xcarchive/Products/Applications/VITranslator.app
-          [ -d "$APP" ] || { echo "::error::no app in the archive"; exit 1; }
-          V="${{ steps.v.outputs.version }}"
-          mkdir -p build/gh/Payload out
-          cp -R "$APP" build/gh/Payload/
-          (cd build/gh && zip -qry "../../out/vi-translator-ios-$V.ipa" Payload)
-          cp "out/vi-translator-ios-$V.ipa" out/vi-translator-ios-latest.ipa
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" "$APP/Info.plist"
-          ls -l out
-
-      - uses: actions/upload-artifact@v4
-        if: startsWith(github.ref, 'refs/tags/v')
-        with:
-          name: vi-translator-ios-release
-          path: out/*
-          if-no-files-found: error
-
-  release:
-    needs: upload
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: vi-translator-ios-release
-          path: out
-
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          V="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY"             --title "VI Translator for iPhone and iPad $V" --generate-notes --verify-tag
