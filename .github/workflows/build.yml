@@ -134,9 +134,15 @@ jobs:
 
       - name: The app for iPhones and iPads (unsigned)
         run: |
+          # (a tag's build, for release.yml: the app carries the tag's version)
+          VERSION_ARGS=()
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF#refs/tags/v}"
+            VERSION_ARGS=(MARKETING_VERSION="$V" VIT_VERSION_LABEL="$V")
+          fi
           xcodebuild build -project VITranslator.xcodeproj -scheme VITranslator -configuration Release \
             -destination generic/platform=iOS -derivedDataPath build/dd-device \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > build/device.log 2>&1
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO "${VERSION_ARGS[@]}" > build/device.log 2>&1
           STATUS=$?
           grep -E "error:|\*\* " build/device.log | head -n 100
           [ $STATUS -eq 0 ] || exit $STATUS
