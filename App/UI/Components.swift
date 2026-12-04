@@ -346,3 +346,75 @@ extension View {
             .background(k.bg.ignoresSafeArea())
     }
 }
+
+/**
+ * Digits typed on the app's own keypad, not the system keyboard: on iPads, opening the system
+ * keyboard for a number field crashed inside UIKit (an Auto Layout exception while the keyboard
+ * came up), while linking the PS5 or typing a TV's code. [count] boxes show what is typed (dots
+ * when [secure]).
+ */
+struct DigitEntry: View {
+    @Environment(\.kit) var k
+    @Binding var digits: String
+    let count: Int
+    var secure = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: count > 6 ? 6 : 8) {
+                ForEach(0..<count, id: \.self) { i in
+                    let chars = Array(digits)
+                    let ch = i < chars.count ? (secure ? "•" : String(chars[i])) : ""
+                    Text(ch)
+                        .font(.system(size: k.base + 8, weight: .bold, design: .monospaced))
+                        .foregroundColor(k.text)
+                        .frame(maxWidth: 44, minHeight: 48)
+                        .frame(maxWidth: .infinity)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(k.panel2))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(i == chars.count ? k.accentUi : k.line, lineWidth: i == chars.count ? 2 : 1))
+                    if count == 8 && i == 3 { Spacer().frame(width: 4) }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(secure ? "\(digits.count)/\(count)" : digits.map(String.init).joined(separator: " "))
+            VStack(spacing: 8) {
+                ForEach([["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["", "0", "⌫"]], id: \.self) { row in
+                    HStack(spacing: 8) {
+                        ForEach(row, id: \.self) { key in pad(key) }
+                    }
+                }
+            }
+            .frame(maxWidth: 360)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    @ViewBuilder private func pad(_ key: String) -> some View {
+        if key.isEmpty {
+            Color.clear.frame(maxWidth: .infinity, minHeight: 50)
+        } else {
+            Button {
+                if key == "⌫" {
+                    if !digits.isEmpty { digits.removeLast() }
+                } else if digits.count < count {
+                    digits.append(key)
+                }
+            } label: {
+                Group {
+                    if key == "⌫" {
+                        Image(systemName: "delete.left").font(.system(size: k.base + 4, weight: .semibold))
+                    } else {
+                        Text(key).font(.system(size: k.base + 8, weight: .semibold))
+                    }
+                }
+                .foregroundColor(k.text)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(RoundedRectangle(cornerRadius: 10).fill(k.panel2))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(k.line, lineWidth: 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(key == "⌫" ? L("Delete") : key)
+        }
+    }
+}

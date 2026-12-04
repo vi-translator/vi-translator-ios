@@ -285,13 +285,13 @@ struct CodeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("Enter the code {name} shows", ("name", target.name))).font(k.font(k.base + 0.5, .bold)).foregroundColor(k.text)
-            KInput(value: code, placeholder: "000000", ltr: true, number: true) { code = $0 }
+            DigitEntry(digits: $code, count: 6)
             if !msg.isEmpty { Muted(msg, small: true) }
             KButton(L("Connect"), primary: true) { connect() }
             Spacer()
         }
         .sheetCard(k)
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
     }
 
     private func connect() {
