@@ -4,8 +4,9 @@
 #   vi-translator-ios-X.Y.Z.ipa   the same app, unsigned: for sideloading (AltStore, SideStore,
 #   vi-translator-ios-latest.ipa  Sideloadly…), which sign it with the user's own Apple ID. An IPA
 #                                 signed here would install on no one's iPhone outside TestFlight
-#                                 and the App Store (an App Store signature only installs through Apple). Signing is Xcode's own (it makes
-# the certificate and the profile with an App Store Connect API key), so no certificate is kept here.
+#                                 and the App Store (an App Store signature only installs through Apple).
+# Signing is Xcode's own (it makes the certificate and the profile with an App Store Connect API
+# key), so no certificate is kept here.
 #
 # Needs the Apple Developer Program and these repository secrets (docs/app-store.md):
 #   APPLE_TEAM_ID        the team's 10-character ID (developer.apple.com › Membership details)
