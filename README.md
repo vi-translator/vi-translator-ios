@@ -6,6 +6,8 @@
 
 <p align="center">Live translations of your console game on your TV, with only an iPhone or iPad: no PC.</p>
 
+<p align="center"><a href="https://apps.apple.com/us/app/vi-translator-live-subtitles/id6837873325"><b>Download on the App Store</b></a></p>
+
 ---
 
 ## What it does
