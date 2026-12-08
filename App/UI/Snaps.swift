@@ -123,19 +123,20 @@ enum Snaps {
                 var y = inner.minY + (inner.height - CGFloat(lines.count) * lineH) / 2
                 let space = (" " as NSString).size(withAttributes: [.font: font]).width
                 for line in lines {
-                    let lw = line.reduce(0) { $0 + ($1.0 as NSString).size(withAttributes: [.font: font]).width } + space * CGFloat(line.count - 1)
+                    let lw = line.reduce(0) { $0 + ($1.0 as NSString).size(withAttributes: [.font: font]).width } + space * CGFloat(line.dropFirst().filter { !$0.0.hasPrefix(tight) }.count)
                     var x: CGFloat
                     if Cfg.s(b, "align") == "center" { x = inner.minX + (inner.width - lw) / 2 }
                     else if rtl && lines.count > 1 { x = inner.maxX - lw }
                     else { x = inner.minX }
                     // (right to left: the first word on the right)
-                    for (word, color) in rtl ? line.reversed() : line {
+                    for (n, (word, color)) in (rtl ? line.reversed() : line).enumerated() {
+                        if n > 0 && !word.hasPrefix(tight) { x += space }
                         let shadow = NSShadow()
                         shadow.shadowBlurRadius = size * 0.18
                         shadow.shadowColor = light(color) ? UIColor.black.withAlphaComponent(0.65) : UIColor.white.withAlphaComponent(0.55)
                         let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .shadow: shadow]
                         (word as NSString).draw(at: CGPoint(x: x, y: y + (lineH - font.lineHeight) / 2), withAttributes: a)
-                        x += (word as NSString).size(withAttributes: [.font: font]).width + space
+                        x += (word as NSString).size(withAttributes: [.font: font]).width
                     }
                     y += lineH
                 }
@@ -165,8 +166,34 @@ enum Snaps {
             if c.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil { color = Kit.parse(c) }
             else if c.range(of: "^name:#[0-9a-fA-F]{6}$", options: .regularExpression) != nil { color = Kit.parse(String(c.dropFirst(5))) }
             else { color = fg }
-            for w in t.split(whereSeparator: \.isWhitespace) { out.append((String(w), color)) }
+            // (a word of Japanese: each letter on its own, joined to the one before it without a space)
+            for w in t.split(whereSeparator: \.isWhitespace) {
+                for (n, part) in cjkParts(String(w)).enumerated() { out.append((n > 0 ? tight + part : part, color)) }
+            }
         }
+        return out
+    }
+
+    /** Put before a word drawn right after the one before it, without a space (Japanese letters). */
+    private static let tight = "\u{2060}"
+
+    private static func isCJK(_ c: Character) -> Bool {
+        c.unicodeScalars.contains { (0x3000...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) || (0xFF00...0xFFEF).contains($0.value) }
+    }
+
+    /** A word cut where a line may break: each Japanese letter on its own, other letters kept together. */
+    private static func cjkParts(_ w: String) -> [String] {
+        var out: [String] = []
+        var run = ""
+        for c in w {
+            if isCJK(c) {
+                if !run.isEmpty { out.append(run); run = "" }
+                out.append(String(c))
+            } else {
+                run.append(c)
+            }
+        }
+        if !run.isEmpty { out.append(run) }
         return out
     }
 
@@ -182,13 +209,14 @@ enum Snaps {
             var fits = true
             for wd in words {
                 let ww = (wd.0 as NSString).size(withAttributes: [.font: font]).width
-                if !line.isEmpty && width + space + ww > box.width {
+                let gap = wd.0.hasPrefix(tight) ? 0 : space
+                if !line.isEmpty && width + gap + ww > box.width {
                     lines.append(line)
                     line = []
                     width = 0
                 }
                 if ww > box.width * 1.02 { fits = false }
-                width += (line.isEmpty ? 0 : space) + ww
+                width += (line.isEmpty ? 0 : gap) + ww
                 line.append(wd)
             }
             if !line.isEmpty { lines.append(line) }
